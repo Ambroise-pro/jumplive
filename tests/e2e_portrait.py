@@ -60,6 +60,8 @@ try:
         vals = ev('JML.session.entries.map(e => e.ai)')
         check('2 sauts mesurés en portrait (≈ 38 et 48 cm)', len(vals) == 2 and abs(vals[0] - 38) < 2.5 and abs(vals[1] - 48) < 2.5, ', '.join(f'{v:.1f}' for v in vals))
         page.wait_for_timeout(500); page.screenshot(path=f'{OUT}/03_resultat_portrait.png')
+        over = ev('''() => [...document.querySelectorAll('#side > *')].filter(e => e.getBoundingClientRect().height && e.getBoundingClientRect().bottom > innerHeight + 1).map(e => e.id || e.className)''')
+        check('tout tient à l’écran sans défiler (portrait, 2 sauts + photo)', not over and ev('document.documentElement.scrollHeight <= innerHeight + 1'), ', '.join(over))
         # passage forcé en paysage depuis les paramètres : la calibration portrait n'est plus valable
         ev('() => { const el = document.querySelector("select[data-s=camOrient]"); el.value = "landscape"; el.dispatchEvent(new Event("change")); }')
         page.wait_for_timeout(2500)

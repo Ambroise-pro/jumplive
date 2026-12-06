@@ -174,7 +174,8 @@ OPENCV_JS=/chemin/opencv.js node --test tests/a4detect.test.mjs   # + tests Open
 python3 tests/e2e_calibration.py /chemin/chrome   # 16 vérifications : les 3 boutons via fausse caméra
 python3 tests/e2e_long.py /chemin/chrome          # 18 vérifications : saut en longueur (faux modèle, vue de profil simulée)
 python3 tests/e2e_camera.py /chemin/chrome        # 10 vérifications : changement de caméra (2 caméras simulées)
-python3 tests/e2e_portrait.py /chemin/chrome      # 7 vérifications : tablette en portrait (vidéo 720×1280 simulée)
+python3 tests/e2e_portrait.py /chemin/chrome      # 8 vérifications : tablette en portrait (vidéo 720×1280 simulée)
+python3 tests/e2e_fit.py /chemin/chrome           # écran sans défilement sur 7 tailles de tablette (paysage + portrait)
 pip install playwright && python3 tests/e2e_playwright.py /chemin/vers/chrome   # 48 vérifications de bout en bout
 ```
 
@@ -201,3 +202,7 @@ pip install playwright && python3 tests/e2e_playwright.py /chemin/vers/chrome   
 - La calibration est liée à l’orientation : après un changement, l’app signale « Orientation modifiée » → **recalibrer**.
 - Le portrait convient bien à la **détente verticale** (corps entier plus grand à l’écran). Pour le **saut en longueur**, garder le paysage (champ horizontal nécessaire).
 - Testé en simulation (fausse caméra Chrome 720×1280 + faux modèle IA). À vérifier sur la tablette réelle : certaines caméras ignorent la demande d’orientation et renvoient toujours une image paysage.
+
+
+## Affichage sans défilement
+L’écran principal, l’accueil et la calibration tiennent dans l’écran sans défiler sur tablette (testé de 768×1024 à 1366×768, paysage et portrait). La liste des sauts affiche les plus récents en premier ; s’il y en a trop, les plus anciens sont masqués (le meilleur reste affiché en vert). Les outils du professeur s’ouvrent en volet par-dessus le panneau. Sur petit smartphone, le panneau de calibration peut encore défiler.

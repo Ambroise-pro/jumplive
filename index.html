@@ -221,6 +221,77 @@
   @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
     #side { gap: 8px; padding: 10px; } .actions button { min-height: 52px; } #resultVal { font-size: min(72px, 30cqi); }
   }
+
+  /* ===== Tout tient à l'écran, sans défilement ===== */
+  #side { position: relative; overflow: hidden; gap: clamp(4px, 1.1vh, 12px); padding: clamp(8px, 1.4vh, 14px); }
+  .brand { gap: 8px; font-size: 16px; } .brand > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .brand .pill { align-self: center; margin-left: auto; padding: 4px 12px; font-size: 14px; white-space: nowrap; }
+  .gearbtn { flex-shrink: 0; }
+  .msg { min-height: 0; font-size: clamp(16px, min(2.2vw, 3vh), 26px); line-height: 1.2; }
+  .seriesno { padding: 4px 10px; font-size: 14px; } .seriesno b { font-size: 18px; }
+  .sublbl { margin-bottom: -4px; font-size: 13px; }
+  .result { padding: 0; } #resultVal { font-size: clamp(40px, min(30cqi, 15vh), 180px); }
+  .result .unit { font-size: clamp(18px, min(3vw, 4.5vh), 44px); }
+  .info { font-size: 13px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .duo { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
+  .duo .best { flex-direction: column; justify-content: center; gap: 0; padding: 6px 12px; }
+  .duo .best b { font-size: clamp(26px, min(3.6vw, 6vh), 52px); line-height: 1.05; }
+  .thumb { display: flex; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; text-align: left; }
+  .thumb.hidden { display: none; }
+  .thumb img { width: auto; height: clamp(44px, 10vh, 110px); max-height: none; max-width: 90px; }
+  .thumb span { font-size: 13px; line-height: 1.2; }
+  .jumps { flex: 1 1 0; min-height: 0; max-height: none; overflow: hidden; align-content: start;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; }
+  .jumps li b, .jumps li em, .jumps li span { white-space: nowrap; }
+  #side > .jumps { flex-shrink: 1; }
+  .jumps li { padding: 4px 10px; gap: 6px; } .jumps li b { font-size: 17px; }
+  .jumps li em { min-width: 0; font-size: 12px; } .jumps li em:empty { display: none; }
+  .jumps li { grid-template-columns: auto 1fr auto; }
+  .actions { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .actions button { min-height: clamp(48px, 7vh, 64px); font-size: clamp(15px, 2.4vh, 20px); padding: 4px 8px; }
+  /* outils professeur : volet par-dessus le panneau, au-dessus des boutons */
+  .tools { position: absolute; left: 8px; right: 8px; bottom: calc(clamp(48px, 7vh, 64px) + 2 * clamp(8px, 1.4vh, 14px));
+    background: var(--panel); border-style: solid; box-shadow: 0 -10px 30px rgba(0,0,0,.5); z-index: 5;
+    max-height: calc(100% - 90px); overflow-y: auto; }
+  .tools button { min-height: 48px; }
+  @media (max-aspect-ratio: 1/1) {
+    #app { grid-template-rows: minmax(0, 52vh) minmax(0, 1fr); }
+    body.portrait-cam #app { grid-template-rows: minmax(0, 60vh) minmax(0, 1fr); }
+    #resultVal { font-size: clamp(36px, min(24cqi, 9vh), 140px); }
+    body.portrait-cam #resultVal { font-size: clamp(36px, min(24cqi, 8vh), 120px); }
+    #app { grid-template-rows: minmax(0, 48vh) minmax(0, 1fr); }
+    body.portrait-cam #app { grid-template-rows: minmax(0, 56vh) minmax(0, 1fr); }
+    #side { gap: 6px; } .sublbl { display: none; }
+    .seriesno { font-size: 13px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* résultat + meilleur + photo sur une même ligne */
+    .result { justify-content: flex-start; }
+    .thumb img { height: clamp(40px, 7vh, 90px); }
+    .jumps { min-height: 34px; }
+  }
+  @media (max-height: 520px) { .sublbl, #resultInfo { display: none; } .thumb span { display: none; } }
+
+  .jumps li.empty { grid-column: 1 / -1; padding: 6px; font-size: 14px; }
+  .actions button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* calibration compacte quand la place manque */
+  @media (max-aspect-ratio: 1/1), (max-height: 700px) {
+    .wizard { gap: 8px; padding: 10px 12px; }
+    .wizard h2 { font-size: 18px; }
+    .wbtns { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .wopt { min-height: 52px; padding: 6px 8px; text-align: center; } .wopt b { font-size: 15px; } .wopt span { display: none; }
+    .wizard .f { font-size: 13px; } .wizard input { min-height: 40px; }
+    .wizard .btnrow button, .wizard .btnlink, .wizard .camswitch { min-height: 44px; }
+    .wizard > .muted, .wz-vertical > .muted { font-size: 13px; }
+  }
+  @media (max-aspect-ratio: 1/1) {
+    .wizard { height: auto; max-height: 52vh; }
+    body.portrait-cam .wizard { max-height: 44vh; }
+    .wizard label.f { display: inline-flex; }
+  }
+  @media (max-height: 700px) and (min-aspect-ratio: 1/1) { .wz-vertical > .muted { display: none; } }
+  @media (max-height: 700px) and (max-aspect-ratio: 1/1) {
+    .gearbtn { width: 44px; min-height: 44px; } .brand .pill { font-size: 12px; } #resultInfo { display: none; }
+    .actions button { min-height: 46px; font-size: 15px; }
+  }
 </style>
 </head>
 <body>
@@ -266,21 +337,22 @@
   </main>
 
   <aside id="side">
-    <div class="brand"><span>JumpMeasure <b>LIVE</b></span>
+    <div class="brand"><span>JumpMeasure <b>LIVE</b></span><div id="pill" class="pill WAITING">En attente</div>
       <button id="gear" class="gearbtn" title="Paramètres : maintenir 1 seconde" aria-label="Paramètres administrateur (maintenir 1 s)">⚙</button></div>
-    <div id="pill" class="pill WAITING">En attente</div>
     <div id="msg" class="msg">Démarrage de la caméra…</div>
     <div id="seriesNo" class="seriesno hidden"></div>
     <div class="sublbl">Dernier saut</div>
     <div id="resultBox" class="result"><span id="resultVal">—</span><span class="unit" id="resultUnit">cm</span></div>
     <div id="resultInfo" class="info"></div>
-    <button id="lastPhoto" class="thumb hidden" aria-label="Voir la photo du dernier saut">
-      <img id="lastPhotoImg" alt=""><span>📷 Photo du saut — voir / envoyer</span></button>
-    <div class="best"><span>Meilleur saut</span><b><span id="bestVal">—</span> <small id="bestUnit">cm</small></b></div>
+    <div class="duo">
+      <div class="best"><span>Meilleur saut</span><b><span id="bestVal">—</span> <small id="bestUnit">cm</small></b></div>
+      <button id="lastPhoto" class="thumb hidden" aria-label="Voir la photo du dernier saut">
+        <img id="lastPhotoImg" alt=""><span>📷 Photo<br>voir / envoyer</span></button>
+    </div>
     <ol id="jumpList" class="jumps" aria-label="Sauts de la série"></ol>
     <div class="actions">
       <button id="btnEnd" class="endbtn">Terminer mes mesures</button>
-      <button id="btnTools" aria-expanded="false">☰ Outils (professeur)</button>
+      <button id="btnTools" aria-expanded="false" title="Outils du professeur">☰ Outils prof</button>
     </div>
     <div id="tools" class="tools hidden">
       <div class="seg" role="group" aria-label="Mode de mesure">
