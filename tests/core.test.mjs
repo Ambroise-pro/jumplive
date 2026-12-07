@@ -263,3 +263,13 @@ test('reset (nouveau saut) conserve la calibration', () => {
 });
 
 test('median', () => { assert.equal(median([3, 1, 2]), 2); assert.equal(median([4, 1, 2, 3]), 2.5); });
+
+test('rotation logicielle : 180° invalide la calibration, 90° = changement d’orientation, ancienne calibration sans rotation acceptée', () => {
+  const ctx = { videoWidth: 1280, videoHeight: 720, deviceId: 'camA', zoom: 1 };
+  assert.equal(validateCalibration(CAL, { ...ctx, rotate: 0 }).valid, true);           // calibration d'avant la fonction (rotate absent)
+  const r180 = validateCalibration({ ...CAL, rotate: 0 }, { ...ctx, rotate: 180 });
+  assert.equal(r180.valid, false); assert.match(r180.reasons.join(), /Rotation/);
+  const r90 = validateCalibration({ ...CAL, rotate: 0 }, { videoWidth: 720, videoHeight: 1280, deviceId: 'camA', zoom: 1, rotate: 90 });
+  assert.equal(r90.valid, false); assert.deepEqual(r90.reasons, ['Orientation de l’image modifiée (rotation)']);
+  assert.equal(validateCalibration({ ...CAL, videoWidth: 720, videoHeight: 1280, rotate: 90 }, { videoWidth: 720, videoHeight: 1280, deviceId: 'camA', zoom: 1, rotate: 90 }).valid, true);
+});

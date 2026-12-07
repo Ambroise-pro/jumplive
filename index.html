@@ -69,6 +69,7 @@
   .editbar .txt { flex: 1 1 260px; font-weight: 600; }
   .editbar .txt small { display: block; color: var(--mute); font-weight: 400; }
   .camrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .orientrow .seg { flex: 1 1 200px; } .orientrow .seg button { min-height: 48px; font-size: 16px; } #wzRotate { min-height: 48px; }
   .editlong { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; }
   .editlong input { width: 84px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); padding: 0 8px; }
 
@@ -199,7 +200,8 @@
   .wopt b { font-size: 18px; } .wopt span { font-weight: 400; color: var(--mute); font-size: 14px; }
   .wopt.busy { border-color: var(--orange); }
   .wmsg { min-height: 1.4em; font-weight: 600; }
-  .wmsg.err { color: var(--red); } .wmsg.ok { color: var(--green); }
+  .wizard > * { flex-shrink: 0; }
+  .wmsg.err { color: var(--red); } .wmsg.ok { color: var(--green); } .wmsg.warn { color: var(--orange); }
   a.btnlink { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 18px; border-radius: var(--r);
     border: 1px solid var(--line); background: var(--panel2); color: var(--text); text-decoration: none; font-weight: 600; }
   @media (max-aspect-ratio: 1/1) {
@@ -273,7 +275,7 @@
   .jumps li.empty { grid-column: 1 / -1; padding: 6px; font-size: 14px; }
   .actions button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* calibration compacte quand la place manque */
-  @media (max-aspect-ratio: 1/1), (max-height: 700px) {
+  @media (max-aspect-ratio: 1/1), (max-height: 900px) {
     .wizard { gap: 8px; padding: 10px 12px; }
     .wizard h2 { font-size: 18px; }
     .wbtns { grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -392,6 +394,9 @@
 <div id="wizard" class="wizard hidden" role="dialog" aria-label="Calibration de la détente verticale">
   <h2>Calibration — Détente verticale</h2>
   <div id="wzStatus" class="muted"></div>
+  <div class="camrow orientrow wz-vertical"><span class="muted">Image :</span>
+    <div class="seg" role="group" aria-label="Orientation de l’image"><button data-orient="landscape">▭ Paysage</button><button data-orient="portrait">▯ Portrait</button></div>
+    <button id="wzRotate" title="Pivoter l’image de 90°">↻ Pivoter</button></div>
   <div class="wz-vertical">
   <div class="muted">Placez l’étalon <b>vertical</b>, à l’emplacement du saut, <b>au niveau du bassin</b> (même distance de la caméra que le sauteur), puis choisissez une méthode.</div>
   <div class="wbtns">
@@ -469,6 +474,8 @@
       <label class="f">Caméra<select id="selCam" data-s="deviceId"><option value="">Automatique</option></select></label>
       <label class="f">Orientation de l’image<select data-s="camOrient">
         <option value="auto">Automatique (selon la tablette)</option><option value="landscape">Paysage</option><option value="portrait">Portrait</option></select></label>
+      <label class="f">Rotation de l’image (si elle apparaît couchée)<select data-s="rotate">
+        <option value="0">Aucune</option><option value="90">90° ↻</option><option value="180">180°</option><option value="270">90° ↺</option></select></label>
       <label class="f">Résolution demandée<select data-s="resolution">
         <option value="640x480">640 × 480</option><option value="1280x720">1280 × 720</option><option value="1920x1080">1920 × 1080</option>
       </select></label>
@@ -590,7 +597,7 @@ const DEF = {
   showCal: true, showSkeleton: true, showHud: true, distanceNote: '',
   showWizard: true, detectDelaySec: 5, countUncertain: false, photoOnResult: true, allowShare: true, showLogo: true, keepPhotos: true,
   measureMode: 'vertical', longD1: 100, longD2: 200,
-  smoothing: 'medium', stillTol: 1.5, camOrient: 'auto', opencvUrl: '', markerDistCm: 20,
+  smoothing: 'medium', stillTol: 1.5, camOrient: 'auto', rotate: 0, opencvUrl: '', markerDistCm: 20,
   det: Object.fromEntries(DET_KEYS.map(k => [k, DEFAULTS[k]])),
 };
 const saved = store.get(K.settings, {});
@@ -653,7 +660,20 @@ const fmt = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : 
 function setText(el, txt) { if (el.textContent !== txt) el.textContent = txt; }
 function setHTML(el, html) { if (el.innerHTML !== html) el.innerHTML = html; }
 function rate(arr, now, win = 1000) { while (arr.length && now - arr[0] > win) arr.shift(); return arr.length * 1000 / win; }
-const vw = () => video.videoWidth, vh = () => video.videoHeight;
+/* Rotation logicielle de l'image (0/90/180/270°) : pour une tablette debout dont l'image arrive couchée
+   (verrouillage de rotation, caméra qui ignore l'orientation). Toute l'app travaille alors sur l'image pivotée. */
+const rotCanvas = document.createElement('canvas'), rotCtx = rotCanvas.getContext('2d');
+const rotDeg = () => (S.rotate || 0) % 360, rotSide = () => rotDeg() === 90 || rotDeg() === 270;
+const vw = () => rotSide() ? video.videoHeight : video.videoWidth, vh = () => rotSide() ? video.videoWidth : video.videoHeight;
+function updateRot() {
+  const d = rotDeg(); if (!d || !video.videoWidth) return;
+  const W = vw(), H = vh();
+  if (rotCanvas.width !== W || rotCanvas.height !== H) { rotCanvas.width = W; rotCanvas.height = H; }
+  rotCtx.setTransform(1, 0, 0, 1, 0, 0); rotCtx.translate(W / 2, H / 2); rotCtx.rotate(d * Math.PI / 180);
+  rotCtx.drawImage(video, -video.videoWidth / 2, -video.videoHeight / 2);
+}
+/** Image courante (vidéo brute ou pivotée) à utiliser pour l'affichage, l'IA, le tampon et les photos. */
+const frameSrc = () => rotDeg() ? rotCanvas : video;
 const cmPx = () => calStatus.valid ? cal.cmPerPx : NaN;
 const activeValid = () => isLong() ? calLongStatus.valid : calStatus.valid;
 const activeReasons = () => (isLong() ? calLongStatus : calStatus).reasons;
@@ -690,7 +710,9 @@ async function startCamera() {
   const portrait = wantPortrait();
   const w = portrait ? Math.min(w0, h0) : Math.max(w0, h0), h = portrait ? Math.max(w0, h0) : Math.min(w0, h0);
   const mk = (withId) => ({ audio: false, video: {
-    width: { ideal: w }, height: { ideal: h }, aspectRatio: { ideal: w / h }, frameRate: { ideal: 30 },
+    width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 },
+    // en portrait : pas de recadrage par le navigateur (il couperait le champ en carré) — on garde l'image native
+    ...(portrait ? { resizeMode: { ideal: 'none' } } : {}),
     ...(withId && S.deviceId ? { deviceId: { exact: S.deviceId } } : { facingMode: { ideal: S.facing } }),
   } });
   let s;
@@ -769,6 +791,7 @@ video.addEventListener('resize', onVideoDims);
 function onVideoDims() {
   if (!vw()) return;
   document.body.classList.toggle('portrait-cam', vh() > vw());
+  if (typeof syncOrient === 'function') syncOrient();
   if (longCalOpen && !edit) setTimeout(() => { if (longCalOpen && !edit && vw()) startEdit('calLong', null, false, { panel: true }); }, 0);
   // nouvelles dimensions → l'ancien tampon n'est plus cohérent
   clearBuffer();
@@ -780,11 +803,11 @@ function onVideoDims() {
 function revalidate() {
   const devMatch = cal && (cal.deviceId === curDeviceId || (cal.deviceLabel && cal.deviceLabel === curLabel));
   calStatus = validateCalibration(cal, {
-    videoWidth: vw(), videoHeight: vh(), deviceId: devMatch ? cal?.deviceId : curDeviceId, zoom: curZoom,
+    videoWidth: vw(), videoHeight: vh(), rotate: rotDeg(), deviceId: devMatch ? cal?.deviceId : curDeviceId, zoom: curZoom,
   });
   const devMatchL = calLong && (calLong.deviceId === curDeviceId || (calLong.deviceLabel && calLong.deviceLabel === curLabel));
   calLongStatus = validateLongCalibration(calLong, {
-    videoWidth: vw(), videoHeight: vh(), deviceId: devMatchL ? calLong?.deviceId : curDeviceId, zoom: curZoom,
+    videoWidth: vw(), videoHeight: vh(), rotate: rotDeg(), deviceId: devMatchL ? calLong?.deviceId : curDeviceId, zoom: curZoom,
   });
   const fitsNow = (z) => z && z.videoWidth === vw() && z.videoHeight === vh() ? z : null;
   const zV = fitsNow(zone), zL = fitsNow(zoneLong);
@@ -798,7 +821,7 @@ const METHOD_FR = { manual: 'repères à la main', white: 'feuille blanche', ope
 function saveCalibration(p1, p2, refCm = A4_CM, method = 'manual', detection = null) {
   cal = {
     p1, p2, refCm, method, detection, cmPerPx: cmPerPixel(p1, p2, refCm), heightPx: Math.hypot(p2.x - p1.x, p2.y - p1.y),
-    videoWidth: vw(), videoHeight: vh(), deviceId: curDeviceId, deviceLabel: curLabel, zoom: curZoom,
+    videoWidth: vw(), videoHeight: vh(), rotate: rotDeg(), deviceId: curDeviceId, deviceLabel: curLabel, zoom: curZoom,
     distanceNote: S.distanceNote, date: new Date().toISOString(),
   };
   store.set(K.cal, cal);
@@ -823,6 +846,7 @@ function scheduleFrame(gen) {
 function onFrame(t) {
   perf.camT.push(t);
   if (!vw()) return;
+  updateRot();
   capture(t);
   runAI(t);
   if (t - lastLumaT > 1000) { lastLumaT = t; checkLight(); }
@@ -831,7 +855,7 @@ function onFrame(t) {
 
 function checkLight() {
   try {
-    lumaCtx.drawImage(video, 0, 0, 32, 18);
+    lumaCtx.drawImage(frameSrc(), 0, 0, 32, 18);
     const d = lumaCtx.getImageData(0, 0, 32, 18).data;
     let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
     lowLight = s / (d.length / 4) < 45;
@@ -852,7 +876,7 @@ function capture(t) {
   lastCapT = t;
   const [bw, bh] = bufferDims();
   if (capCanvas.width !== bw || capCanvas.height !== bh) { capCanvas.width = bw; capCanvas.height = bh; }
-  capCtx.drawImage(video, 0, 0, bw, bh);
+  capCtx.drawImage(frameSrc(), 0, 0, bw, bh);
   buf.pending++;
   const gen = buf.gen;
   createImageBitmap(capCanvas).then(bmp => {
@@ -914,7 +938,7 @@ function runAI(t) {
   aiBusy = true; lastAiT = t;
   const t0 = performance.now();
   let res;
-  try { res = landmarker.detectForVideo(video, t); }
+  try { res = landmarker.detectForVideo(frameSrc(), t); }
   catch (e) { aiBusy = false; aiState = 'error'; aiErr = 'Erreur pendant l’analyse : ' + (e?.message || e); updateUI(true); return; }
   perf.aiMs = perf.aiMs ? perf.aiMs * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
   perf.aiT.push(t);
@@ -1050,7 +1074,7 @@ let apexT = null, resultPhoto = null;
 function grabApex(t) {
   const W = vw(), H = vh();
   if (apexCanvas.width !== W || apexCanvas.height !== H) { apexCanvas.width = W; apexCanvas.height = H; }
-  apexCtx.drawImage(video, 0, 0, W, H); apexT = t;
+  apexCtx.drawImage(frameSrc(), 0, 0, W, H); apexT = t;
 }
 
 async function storeApexPhoto(ev, entry) {
@@ -1674,7 +1698,7 @@ function drawOverlays(fit, forLoupe = false) {
 
 function drawLoupe() {
   if (!loupe) return;
-  const src = R ? R.frames[R.idx].bmp : (edit?.photo || (showingResultPhoto() ? resultPhoto.bmp : video));
+  const src = R ? R.frames[R.idx].bmp : (edit?.photo || (showingResultPhoto() ? resultPhoto.bmp : frameSrc()));
   const base = currentFit(), M = 3, rad = 75;
   let lx = loupe.view.x, ly = loupe.view.y - 120;
   if (ly - rad < 4) ly = loupe.view.y + 120;
@@ -1699,7 +1723,7 @@ function render() {
     return;
   }
   const fit = currentFit();
-  drawSource(R ? R.frames[R.idx].bmp : (edit?.photo || (showingResultPhoto() ? resultPhoto.bmp : video)), fit);
+  drawSource(R ? R.frames[R.idx].bmp : (edit?.photo || (showingResultPhoto() ? resultPhoto.bmp : frameSrc())), fit);
   drawOverlays(fit);
   drawLoupe();
 }
@@ -1940,7 +1964,7 @@ function updateUI(force = false) {
   setText($('#resultVal'), val); setText($('#resultUnit'), unitV(shownMode)); setHTML($('#resultInfo'), inf);
 
   // boutons
-  document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x.dataset.mode === S.mode));
+  document.querySelectorAll('.seg button[data-mode]').forEach(x => x.classList.toggle('on', x.dataset.mode === S.mode));
   const verify = $('#btnVerify');
   setText(verify, R ? 'Fermer la vérification' : (S.mode === 'manual' ? 'Figer et mesurer' : 'Vérifier'));
   verify.disabled = !!edit || (!R && !vw());
@@ -1990,7 +2014,7 @@ function updateUI(force = false) {
 }
 setInterval(() => updateUI(true), 500);
 
-document.querySelectorAll('.seg button').forEach(bt => bt.onclick = () => {
+document.querySelectorAll('.seg button[data-mode]').forEach(bt => bt.onclick = () => {
   if (R) closeReview();
   S.mode = bt.dataset.mode; saveS(); detector.reset(); lastPoses = []; shownResult = null;
   if (S.mode === 'ai' && aiState !== 'ready' && aiState !== 'loading') loadModel();
@@ -2075,7 +2099,7 @@ function syncInputs() {
   });
   document.querySelectorAll('[data-d]').forEach(el => { el.value = S.det[el.dataset.d]; });
 }
-const NUM_S = ['stillTol', 'longD1', 'longD2', 'detectDelaySec', 'markerDistCm', 'aiMaxFps', 'minHipVis', 'minFootVis', 'bufferSec', 'bufferWidth', 'bufferFps'];
+const NUM_S = ['rotate', 'stillTol', 'longD1', 'longD2', 'detectDelaySec', 'markerDistCm', 'aiMaxFps', 'minHipVis', 'minFootVis', 'bufferSec', 'bufferWidth', 'bufferFps'];
 document.querySelectorAll('[data-s]').forEach(el => el.addEventListener('change', () => {
   const k = el.dataset.s;
   let v = el.type === 'checkbox' ? el.checked : el.value;
@@ -2086,6 +2110,7 @@ document.querySelectorAll('[data-s]').forEach(el => el.addEventListener('change'
   if ((k === 'longD1' || k === 'longD2') && edit) updateEditText();
   if (k === 'smoothing' || k === 'stillTol') applyTuning();
   if (k === 'camOrient') startCamera();
+  if (k === 'rotate') onRotateChanged();
   dirty = true; updateUI(true);
 }));
 document.querySelectorAll('[data-d]').forEach(el => el.addEventListener('change', () => {
@@ -2160,13 +2185,13 @@ const wzResults = {}; // dernier résultat par méthode, pour comparer
 const grabCanvas = document.createElement('canvas');
 const grabCtx = grabCanvas.getContext('2d', { willReadFrequently: true });
 
-function openWizard() { syncInputs(); wizardOpen = true; $('#wizard').classList.remove('hidden'); updateWizard(); }
+function openWizard() { syncInputs(); wizardOpen = true; $('#wizard').classList.remove('hidden'); updateWizard(); syncOrient(); }
 function closeWizard() { wizardOpen = false; $('#wizard').classList.add('hidden'); }
 
 function grabFrame() {
   const W = vw(), H = vh();
   if (grabCanvas.width !== W || grabCanvas.height !== H) { grabCanvas.width = W; grabCanvas.height = H; }
-  grabCtx.drawImage(video, 0, 0, W, H);
+  grabCtx.drawImage(frameSrc(), 0, 0, W, H);
   return grabCtx.getImageData(0, 0, W, H);
 }
 
@@ -2314,6 +2339,33 @@ function updateWizard() {
 
 document.querySelectorAll('[data-detect]').forEach(b => b.addEventListener('click', () => runCalibration(b.dataset.detect, true)));
 $('#wzManual').onclick = () => runCalibration('manual', true);
+// Orientation de l'image depuis la calibration de la détente : Paysage / Portrait / ↻ Pivoter
+function syncOrient() {
+  const portraitNow = vw() ? vh() > vw() : S.camOrient === 'portrait';
+  document.querySelectorAll('[data-orient]').forEach(bt => bt.classList.toggle('on', (bt.dataset.orient === 'portrait') === portraitNow));
+  const rb = $('#wzRotate'); if (rb) rb.textContent = rotDeg() ? `↻ Pivoter (${rotDeg()}°)` : '↻ Pivoter';
+}
+function orientHint() {
+  if (!wizardOpen || !vw()) return;
+  if (S.camOrient === 'portrait' && vw() > vh())
+    wzMsg('La caméra envoie encore une image en paysage. Mettez la tablette debout ; si l’image apparaît couchée, appuyez sur « ↻ Pivoter ».', 'warn');
+  else if (rotDeg() && wizardOpen) wzMsg(`Image pivotée de ${rotDeg()}° : vérifiez que la personne apparaît debout, sinon appuyez encore sur « ↻ Pivoter ».`);
+}
+document.querySelectorAll('[data-orient]').forEach(bt => bt.addEventListener('click', () => {
+  const o = bt.dataset.orient, portraitNow = vw() && vh() > vw();
+  if ((o === 'portrait') === !!portraitNow && S.camOrient === o) return;
+  S.camOrient = o;
+  if (o === 'landscape') S.rotate = 0;
+  saveS(); syncInputs(); wzMsg('Changement d’orientation…');
+  if (o === 'landscape' && rotSide()) onRotateChanged();
+  startCamera().then?.(() => setTimeout(() => { syncOrient(); orientHint(); }, 900));
+}));
+$('#wzRotate').onclick = () => { S.rotate = (rotDeg() + 90) % 360; saveS(); syncInputs(); onRotateChanged(); };
+function onRotateChanged() {
+  if (rotDeg() && video.videoWidth) updateRot();
+  smoother.reset(); detector.reset(); lastPoses = [];
+  onVideoDims(); syncOrient(); orientHint(); updateUI(true);
+}
 $('#wzContinue').onclick = () => { closeWizard(); detector.reset(); updateUI(true); };
 $('#wzBack').onclick = () => { closeWizard(); backToChoice(); };
 
@@ -2363,7 +2415,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ================= Démarrage ================= */
-window.JML = { S, get cal() { return cal; }, get calStatus() { return calStatus; }, get detector() { return detector; }, buf, get R() { return R; }, get lastClip() { return lastClip; }, history, get calLong() { return calLong; }, get calLongStatus() { return calLongStatus; }, setMeasureMode, chooseActivity, get longCalOpen() { return longCalOpen; }, switchCamera, get cameras() { return cameras; }, get curDeviceId() { return curDeviceId; }, get aiState() { return aiState; }, get aiErr() { return aiErr; }, get edit() { return edit; }, wzResults, get wizardOpen() { return wizardOpen; }, get screen() { return screen; }, get session() { return session; }, bestOf, get viewerOpen() { return viewerOpen; }, showingResultPhoto, logos: LOGOS, PhotoDB, get galleryItems() { return galleryItems; }, renderGallery, toView: (pt) => P(pt, currentFit()) }; // accès pour diagnostic et tests
+window.JML = { S, get cal() { return cal; }, get calStatus() { return calStatus; }, get detector() { return detector; }, buf, get R() { return R; }, get lastClip() { return lastClip; }, history, get calLong() { return calLong; }, get calLongStatus() { return calLongStatus; }, setMeasureMode, chooseActivity, get longCalOpen() { return longCalOpen; }, switchCamera, get cameras() { return cameras; }, get curDeviceId() { return curDeviceId; }, get aiState() { return aiState; }, get aiErr() { return aiErr; }, get edit() { return edit; }, wzResults, get wizardOpen() { return wizardOpen; }, get screen() { return screen; }, get session() { return session; }, bestOf, get viewerOpen() { return viewerOpen; }, showingResultPhoto, logos: LOGOS, PhotoDB, get galleryItems() { return galleryItems; }, renderGallery, toView: (pt) => P(pt, currentFit()), vw, vh, frameSrc }; // accès pour diagnostic et tests
 resizeCanvas();
 loadLogos();
 startCamera();

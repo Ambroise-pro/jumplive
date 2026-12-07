@@ -23,7 +23,7 @@ export class PoseLandmarker {
   detectForVideo(video, t) {
     if (this.t0 == null) this.t0 = t;
     if (window.__MOCK_LONG) return { landmarks: [longPose(video, t - this.t0, window.__MOCK_LONG)] };
-    const W = video.videoWidth, H = video.videoHeight, cmPx = window.__MOCK_CMPX ?? 0.2475;
+    const W = video.videoWidth ?? video.width, H = video.videoHeight ?? video.height, cmPx = window.__MOCK_CMPX ?? 0.2475;
     const period = window.__MOCK_PERIOD ?? 7000;
     const cycle = Math.floor((t - this.t0) / period), fl = window.__MOCK_FLIGHTS;
     const flight = fl ? fl[cycle % fl.length] : (window.__MOCK_FLIGHT ?? 30);   // un saut par période, hauteurs variables
@@ -46,7 +46,7 @@ export class PoseLandmarker {
 // Saut en longueur vu de profil (élève tourné vers +x) : pointes à -5 cm de la ligne, réception des talons à `lands[i]` cm.
 // cfg = { p0x, gy, k (px/cm), lands: [...], period }
 function longPose(video, dt, cfg) {
-  const W = video.videoWidth, H = video.videoHeight, k = cfg.k, period = cfg.period ?? 7000;
+  const W = video.videoWidth ?? video.width, H = video.videoHeight ?? video.height, k = cfg.k, period = cfg.period ?? 7000;
   const cycle = Math.floor(dt / period), s = (dt % period) - 2500, land = cfg.lands[cycle % cfg.lands.length], toe0 = -5;
   let toeCm = toe0, lift = 0, hipUp = 0;
   if (s >= 0 && s < 450) hipUp = s < 250 ? -15 * s / 250 : -15 + 15 * (s - 250) / 200;

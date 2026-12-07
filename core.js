@@ -88,6 +88,7 @@ export function contextReasons(cal, ctx) {
     }
     if (cal.deviceId && ctx.deviceId && cal.deviceId !== ctx.deviceId) reasons.push('Caméra différente de celle de la calibration');
     if (cal.zoom != null && ctx.zoom != null && Math.abs(cal.zoom - ctx.zoom) > 0.01) reasons.push('Zoom de la caméra modifié');
+    if (ctx.rotate != null && (cal.rotate ?? 0) !== ctx.rotate && !reasons.length) reasons.push('Rotation de l’image modifiée');
   }
   return reasons;
 }

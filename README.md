@@ -175,6 +175,7 @@ python3 tests/e2e_calibration.py /chemin/chrome   # 16 vérifications : les 3 bo
 python3 tests/e2e_long.py /chemin/chrome          # 18 vérifications : saut en longueur (faux modèle, vue de profil simulée)
 python3 tests/e2e_camera.py /chemin/chrome        # 10 vérifications : changement de caméra (2 caméras simulées)
 python3 tests/e2e_portrait.py /chemin/chrome      # 8 vérifications : tablette en portrait (vidéo 720×1280 simulée)
+python3 tests/e2e_rotation.py /chemin/chrome      # 12 vérifications : image couchée → « ↻ Pivoter », calibration et sauts sur l’image pivotée
 python3 tests/e2e_fit.py /chemin/chrome           # écran sans défilement sur 7 tailles de tablette (paysage + portrait)
 pip install playwright && python3 tests/e2e_playwright.py /chemin/vers/chrome   # 48 vérifications de bout en bout
 ```
@@ -200,6 +201,9 @@ pip install playwright && python3 tests/e2e_playwright.py /chemin/vers/chrome   
 - En portrait, l’image est demandée plus haute que large (ex. 720×1280) et occupe ~64 % de la hauteur de l’écran.
 - En automatique, une rotation de la tablette relance la caméra dans la bonne orientation (≈ 0,7 s).
 - La calibration est liée à l’orientation : après un changement, l’app signale « Orientation modifiée » → **recalibrer**.
+- **Dans la calibration de la détente**, une ligne « Image : ▭ Paysage | ▯ Portrait | ↻ Pivoter » permet de choisir sans passer par les Paramètres.
+- **Image couchée** (tablette debout mais verrouillage de rotation activé, ou caméra qui envoie toujours du paysage) : appuyer sur **↻ Pivoter** (90° à chaque appui) jusqu’à voir la personne debout. L’app pivote alors l’image elle-même : affichage, IA, tampon, photos et calibration utilisent l’image pivotée. Réglage aussi dans *Paramètres → Caméra → Rotation de l’image*. Changer la rotation invalide la calibration.
+- En portrait, le navigateur ne recadre plus l’image (il la coupait en carré) : on garde l’image native de la caméra.
 - Le portrait convient bien à la **détente verticale** (corps entier plus grand à l’écran). Pour le **saut en longueur**, garder le paysage (champ horizontal nécessaire).
 - Testé en simulation (fausse caméra Chrome 720×1280 + faux modèle IA). À vérifier sur la tablette réelle : certaines caméras ignorent la demande d’orientation et renvoient toujours une image paysage.
 
